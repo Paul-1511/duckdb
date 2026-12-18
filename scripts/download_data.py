@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Descarga archivos Parquet del NYC TLC Trip Record Data para 2024 y 2026.
+"""Descarga archivos Parquet del NYC TLC Trip Record Data para 2024, 2025 y 2026.
 
 Descarga los registros de viajes de taxis amarillos (yellow) y verdes (green)
 correspondientes a los anios configurados para el laboratorio.
@@ -10,6 +10,7 @@ Fuente oficial de los datos:
 Uso:
     python scripts/download_data.py                 # amarillos y verdes
     python scripts/download_data.py --year 2024
+    python scripts/download_data.py --year 2025
     python scripts/download_data.py --year 2024 2026 --taxi yellow
     python scripts/download_data.py --taxi yellow
     python scripts/download_data.py --taxi green
@@ -30,7 +31,7 @@ from pathlib import Path
 
 import requests
 
-ANIOS = (2024, 2026)
+ANIOS = (2024, 2025, 2026)
 TIPOS_TAXI = ("yellow", "green")
 URL_BASE = "https://d37ci6vzurychx.cloudfront.net/trip-data"
 DIR_DESTINO = Path("data/raw")
@@ -183,7 +184,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--year", type=int, choices=ANIOS, nargs="+", default=ANIOS,
-        help="año(s) a descargar (por defecto: 2024 y 2026)",
+        help="año(s) a descargar (por defecto: 2024, 2025 y 2026)",
     )
     parser.add_argument(
         "--taxi", choices=(*TIPOS_TAXI, "all"), default="all",

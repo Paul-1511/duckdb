@@ -3,6 +3,11 @@ data/raw/**
 data/processed/**
 !data/raw/.gitkeep
 !data/processed/.gitkeep
+*.duckdb
+*.duckdb.wal
+*.duckdb.tmp/
+*.parquet
+*.part
 
 # Python
 __pycache__/
@@ -20,3 +25,11 @@ venv/
 Thumbs.db
 .idea/
 .vscode/
+
+# Guia privada de replicacion (no se versiona)
+GUIA_REPLICACION_LAB8.md
+
+# Evidencia del tablero: solo las seis capturas oficiales
+docs/dashboard/evidence/*
+!docs/dashboard/evidence/.gitkeep
+!docs/dashboard/evidence/0[1-6]_*.png

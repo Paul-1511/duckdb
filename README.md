@@ -198,6 +198,11 @@ temporal, verifican su tamaño cuando el servidor informa `Content-Length` y
 solo entonces se renombran. Los errores de conexion y descarga se muestran en
 el resumen y hacen que el proceso termine con codigo distinto de cero.
 
+Para los Ejercicios 7–9 el script admite tambien 2025 (`--year 2025`), con el
+mismo comportamiento: consulta los meses publicados, descarga a un temporal y
+omite los archivos que ya existen. Ejecutarlo sin `--year` procesa 2024, 2025
+y 2026.
+
 En la ejecucion del 6 de octubre de 2026, se descargaron para 2024 los 24
 archivos (12 por tipo). Para 2026 estaban publicados enero a agosto (16
 archivos); los meses de septiembre a diciembre todavia no estaban publicados.
@@ -254,6 +259,94 @@ Las mediciones utilizan una ejecución de calentamiento y tres repeticiones con
 caché caliente; registre hardware y versión de DuckDB al comparar con otras
 máquinas.
 
+Este benchmark es el **corte histórico 2024+2026** del Ejercicio 6 y sus
+resultados documentados corresponden a esos 40 archivos. Después de descargar
+2025 no debe reejecutarse como parte del flujo 7–9: sus patrones
+`data/raw/*/*/*.parquet` incluirían 2025 y su expresión para el año solo
+reconoce 2024 y 2026. Los Ejercicios 7–9 no dependen de `duck.ipynb`;
+`notebooks/duck_7_9.ipynb` hace sus propias mediciones sobre los tres años.
+
 ## Como generar los resultados principales
 
-<!-- TODO -->
+Los Ejercicios 7–9 (indicadores, tablero y discusion) se generan desde los
+Parquet locales con scripts reproducibles. Los datos, la base `.duckdb` y los
+resumenes quedan en `data/` y no se versionan.
+
+| Entregable | Ubicacion |
+|---|---|
+| Constructor de la base del tablero | `scripts/build_indicators.py` |
+| Diez consultas de indicadores | `sql/indicators/01_*.sql` a `10_*.sql` |
+| Documentacion de las consultas | `docs/consultas_7_9.md` |
+| Notebook de los Ejercicios 7, 8 y 9 | `notebooks/duck_7_9.ipynb` |
+| Guia del tablero Metabase | `docs/dashboard/GUIA_METABASE.md` |
+| Capturas del tablero | `docs/dashboard/evidence/` |
+| Validacion de entregables | `scripts/validate_7_9.py` |
+
+Los comandos siguientes se ejecutan desde la raiz del repositorio (PowerShell o
+bash).
+
+1. **Levantar el ambiente:**
+
+   ```bash
+   docker compose up --build -d
+   ```
+
+2. **Descargar 2025** (y actualizar 2026 si hay meses nuevos). Los archivos ya
+   descargados se omiten:
+
+   ```bash
+   docker compose exec lab python scripts/download_data.py --year 2025
+   docker compose exec lab python scripts/download_data.py --year 2026
+   ```
+
+3. **Construir la base de indicadores.** Metabase debe estar detenido para que
+   la base pueda reemplazarse:
+
+   ```bash
+   docker compose stop metabase
+   docker compose exec lab python scripts/build_indicators.py
+   docker compose start metabase
+   ```
+
+   El script lee los Parquet con DuckDB (`union_by_name = true`), deriva
+   `anio`, `mes`, `tipo_taxi`, recogida, llegada y duracion, detecta los meses
+   comunes a 2024, 2025 y 2026 (y a 2024 y 2026 para el diseno inicial) y crea
+   `data/processed/lab8_dashboard.duckdb` solo con tablas agregadas. Tambien
+   escribe `data/processed/lab8_dashboard_manifest.json` y los resumenes
+   `data/processed/indicadores/*.csv`. Con poca memoria puede agregarse
+   `--memory-limit 4GB`.
+
+4. **Ejecutar el notebook** `notebooks/duck_7_9.ipynb` en JupyterLab
+   (<http://localhost:8888>) o sin interfaz:
+
+   ```bash
+   docker compose exec lab jupyter nbconvert --to notebook --execute --inplace notebooks/duck_7_9.ipynb
+   ```
+
+   El notebook es independiente de `duck.ipynb` y cubre literalmente
+   7.1–7.8 (diseno inicial 2024 + 2026), 8.1–8.7 (actualizacion con 2025) y
+   9.1–9.8 (discusion apoyada en mediciones propias sobre los tres años; no
+   reutiliza cifras del benchmark historico).
+
+5. **Construir el tablero en Metabase** (<http://localhost:3000>) siguiendo
+   [`docs/dashboard/GUIA_METABASE.md`](./docs/dashboard/GUIA_METABASE.md). La
+   conexion usa `/workspace/data/processed/lab8_dashboard.duckdb` en modo de
+   solo lectura. Las capturas se guardan en `docs/dashboard/evidence/`.
+
+6. **Validar los entregables.** El contenedor `lab` no incluye Git, por lo que
+   se monta la raiz completa del repositorio (incluido `.git`) en `/repo`:
+
+   ```bash
+   docker compose run --rm -v "${PWD}:/repo" -w /repo lab python scripts/validate_7_9.py
+   ```
+
+   Reporta un control por numeral (7.1–7.8, 8.1–8.7, 9.1–9.8) con estado
+   `COMPLETO`, `PENDIENTE` o `FALLA`, ademas de datos 2025, cobertura, Parquet
+   legibles, uso de meses comunes y ausencia de datos o `.duckdb` en Git. 7.5
+   queda pendiente hasta que existan las seis capturas reales del tablero, y
+   7.4, 7.8, 8.3–8.7 y 9.1–9.8 hasta que el notebook se ejecute con la base
+   real actual. Termina con codigo distinto de cero mientras algun control no
+   este completo.
+
+Las comparaciones entre años usan solo los meses comunes: 2026 es un año
+parcial y su total no se compara con los totales de 2024 o 2025.
